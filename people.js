@@ -7,6 +7,7 @@ const pic = u => { const t = new THREE.Texture(), i = new Image(); i.onload = ()
 import { decode } from './cloth.js';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], hyp = Math.hypot, SK = ['#efc9ad', '#e6b999', '#f4d5bf', '#eec8ac', '#d9a884', '#c09272'], TOP = ['#7d3a34', '#c4b08c', '#3a5372', '#5c6656', '#c9cdd2', '#6a5570', '#2b3038', '#b98142', '#8f4a55', '#40706a', '#ddd3c2', '#483a34', '#1f2836', '#94826c', '#707880'], BOT = ['#272b35', '#3d4654', '#5b5348', '#1d1f24', '#6b6f78', '#39404a'], HR = ['#1a1615', '#2a1f1a', '#3b2a20', '#5a4030', '#6d6560', '#4c3226'], BAG = ['#9c4030', '#2f6078', '#c2a040', '#2e333b', '#6f7f48', '#5a4334', '#b9aa92'];
 const SAY = {
+  crash: ['아니 운전을 어떻게 하는 거예요!', '내 차... 할부도 안 끝났는데', '보험 불러요, 보험!', '갑자기 튀어나오면 어떡해요!', '범퍼 나갔잖아요!', '목이야... 아이고 목이야'],
   look: ['어, 저 사람 봐!', '갈고리다!', '방금 날아온 거야?', '와, 진짜 있었네', '사진 찍어도 돼요?', '머플러 멋있다', '우리 동네에도 왔네'], idle: ['오늘 진짜 춥다', '붕어빵 먹을래?', '막차 몇 시지?', '저기 전광판 또 바뀌었네', '숙제 다 했어?', '라면 먹고 가자', '눈 오려나'],
   army: ['군대다!', '왕이다... 비켜!', '저게 몇 명이야?', '눈 마주치지 마!', '끝도 없이 와!'], land: ['깜짝이야!', '으악, 하늘에서 사람이!', '괜찮아요?'], fight: ['싸움 났다!', '도망가!', '도깨비단이야!'], thanks: ['고마워요, 갈고리!', '덕분에 살았어요', '최고다!'], sit: ['다리 아파...', '여기 야경 좋다', '커피 식었네'], stall: ['어서 오세요!', '따끈한 어묵 있어요', '두 개 사면 하나 더!'], dark: ['괴물이다!', '도망쳐!', '살려 줘!', '저 눈 봤어?', '누가 좀 막아 봐!'], hurt: ['왜 저러는 거야!', '갈고리가 사람을 쳤어!', '신고해!', '미쳤어?'], talk: ['도깨비단이 첨탑에 모인대요', '드론이 자꾸 창문을 들여다봐요', '유진 씨가 당신 얘기 많이 해요', '첨탑 불빛 때문에 잠을 못 자요', '어제 검은 차가 신호를 다 무시했어요', '우리 애가 당신 팬이에요']
 };
@@ -132,6 +133,11 @@ export class People {
     let n = 0; for (const a of this.A) { if (!a.on || a.pin || a.dead) continue; const dx = a.x - x, dz = a.z - z, d = hyp(dx, dz); if (d > r || Math.abs(a.y - y) > 2.6 || cone < 1 && d > .9 && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d < cone) continue; n++; const l = d || 1; a.dead = .001; a.cut = cut; a.tw = (rnd() < .5 ? -1 : 1) * (.25 + rnd() * .55); a.px = dx / l * (cut ? 2.6 : 0) + Math.cos(yaw) * Math.sign(a.tw) * 1.6; a.pz = dz / l * (cut ? 2.6 : 0) - Math.sin(yaw) * Math.sign(a.tw) * 1.6; a.gy = a.y; a.vx = dx / l * 5.5 * pw + Math.sin(yaw) * 2; a.vz = dz / l * 5.5 * pw + Math.cos(yaw) * 2; a.vy = 4.5 + pw * 1.5; a.tl = 0; a.ry = Math.atan2(-dx, -dz); a.pose = cut ? 0 : 4; if (cut) a.vx = a.vz = a.vy = 0; a.w = 0; a.key = ''; this.bub = this.bub.filter(b => b.a !== a); (this.fells ||= []).push(a); this.fell = a; } if (n) this.panic(x, z, cut); return n;
   }
   // 사람이 다쳤다: 둘레 사람은 한참 겁먹고, 하던 좋은 말도 멈춘다
+  // 사고 난 차에서 운전자가 내린다. bad: 겁먹고 도망, 아니면 차 옆에 서서 따진다
+  step(x, z, yaw, side, bad, p) {
+    const a = this.A.filter(a => !a.pin && !a.dead && !a.ev && (!a.on || hyp(a.x - p.x, a.z - p.z) > 42)).sort((m, n) => m.on - n.on)[0]; if (!a) return null; const X = x + Math.cos(yaw) * side, Z = z - Math.sin(yaw) * side; if (!this.free(X, Z, 0)) return null;
+    Object.assign(a, { on: true, x: X, y: 0, z: Z, ry: Math.atan2(p.x - X, p.z - Z), hr: Math.atan2(p.x - X, p.z - Z), base: 0, pose: 5, v: 0, w: 0, key: '', stay: 0, run: 0, look: 7, af: 0 }); if (bad || this.evil) { a.run = 6 + rnd() * 3; a.ra = Math.atan2(X - p.x, Z - p.z); a.look = 0; this.bubble(a, 'flee'); } else this.bubble(a, 'crash'); return a;
+  }
   panic(x, z, cut) {
     this.mood = 45; this.hurtAt = { x, z }; const N = this.A.filter(a => a.on && !a.dead && (!a.pin || a.ev)).map(a => [hyp(a.x - x, a.z - z), a]).filter(q => q[0] < 46).sort((p, q) => p[0] - q[0]);
     this.bub = this.bub.filter(b => b.bad || !N.some(q => q[1] === b.a)); let s = 0;
@@ -155,7 +161,7 @@ export class People {
     }
   }
   bubble(a, k) { // 지금 분위기에 맞는 말로 바꿔서 한다
-    const BAD = ['slash', 'hurt', 'flee', 'gasp', 'car']; let bad = BAD.includes(k) || k === 'army'; if (this.evil) { if (k !== 'army') k = 'dark'; bad = true; } else if (!bad) { if (a.af > 0) { k = 'flee'; bad = true; } else if (this.mood > 0) { if (k === 'thanks' || k === 'stall') return; if (k !== 'fight') k = 'after'; } else if (this.wary >= 20 && (k === 'look' || k === 'land' || k === 'thanks') && rnd() < .35 + this.wary * .008) { if (k === 'thanks') return; k = 'wary'; } }
+    const BAD = ['slash', 'hurt', 'flee', 'gasp', 'car', 'crash']; let bad = BAD.includes(k) || k === 'army'; if (this.evil) { if (k !== 'army') k = 'dark'; bad = true; } else if (!bad) { if (a.af > 0) { k = 'flee'; bad = true; } else if (this.mood > 0) { if (k === 'thanks' || k === 'stall') return; if (k !== 'fight') k = 'after'; } else if (this.wary >= 20 && (k === 'look' || k === 'land' || k === 'thanks') && rnd() < .35 + this.wary * .008) { if (k === 'thanks') return; k = 'wary'; } }
     if (this.bub.some(b => b.a === a)) return; if (this.bub.length > 2) { const i = bad ? this.bub.findIndex(b => !b.bad) : -1; if (i < 0) return; this.bub.splice(i, 1); } this.bub.push({ a, text: word(k), t: bad ? 2.2 : 2.6, bad }); }
   cheer() { if (this.evil || this.mood > 0) return; let n = 0; for (const a of this.A) if (a.on && n < 3 && !(a.af > 0) && hyp(a.x - this.px, a.z - this.pz) < 45) { a.wave = 4; this.bubble(a, 'thanks'); n++; } }
   nearest(p, r) { let b = null, s = r; for (const a of this.A) if (a.on && !a.dead) { const d = hyp(a.x - p.x, a.y - p.y, a.z - p.z); if (d < s) { s = d; b = a; } } return b; }

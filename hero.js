@@ -4,7 +4,7 @@ import { BODY } from './body.js';
 import { makeSword } from './sword.js';
 import { cloth, bodyGeo, paint } from './cloth.js'; import { heroGear, tailsMove } from './gear.js';
 import { MV } from './moves.js';
-import { gait, stride } from './gait.js';
+const e0 = new THREE.Vector3(); import { gait, stride } from './gait.js'; import { ray } from './city.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 export const LIME = new THREE.Color('#c9ff2e');
 
@@ -283,18 +283,21 @@ diffuseColor.rgb*=mix(1.,.50+.12*sin(vS.y*9.+vS.x*20.),uW*smoothstep(-.1,.9,vS.x
         const w = this.pl.w; this.sw.s.localToWorld(c.set(0, .085, 0)); this.sp.worldToLocal(c); this.reach(this.aR, c, w, -1); this.sw.sock.localToWorld(c.set(.012, -.055, .02)); this.sp.worldToLocal(c); this.reach(this.aL, c, w); s1.updateMatrixWorld(true); s2.updateMatrixWorld(true); }
       { const on = this.sd > .95 && !rope && !P.sl && !this.nt && !this.dw && st === 'ground' && (P.guard || P.fight && hs < 1.2 && !(P.chg > 0)) && P.roll <= .08 ? 1 : 0; this.gk2 = (this.gk2 || 0) + (on - (this.gk2 || 0)) * (1 - Math.exp(-dt * 12)); if (this.gk2 > .01) { this.sw.s.localToWorld(c.set(0, .225, 0)); this.sp.worldToLocal(c); this.reach(this.aL, c, this.gk2); s1.updateMatrixWorld(true); } } /* 겨눌 때는 두 손으로 쥔다 */ if (P.p) { const q = this.lt ||= this.sw.tip.clone().sub(pos), w = this.sw.tip.clone().sub(pos); this.tipV = w.distanceTo(q) / Math.max(dt, .004); q.copy(w); this.cutOn = this.sd > .85 && this.tipV > 9 && (P.sl && P.sl.t > P.sl.m.w * .6 && P.sl.t < P.sl.m.w + .2 || st === 'atk' && P.t < .2 || st === 'strike' && P.t > P.mv.w * .6 || st === 'duo'); } }
     (lh ? this.aL[2] : h2).getWorldPosition(this.hand);
-    this.ropeUpd(dt, cam, t); this.scarf(dt, P, t); if (this.tails) tailsMove(this, dt, t, P.speed || 0, P.st);
+    this.ropeUpd(dt, cam, t, P); this.scarf(dt, P, t); if (this.tails) tailsMove(this, dt, t, P.speed || 0, P.st);
   }
 
-  ropeUpd(dt, cam, t) {
+  ropeUpd(dt, cam, t, P) {
     const r = this.rope; this.rt += dt; if (!this.anchor || this.ra <= 0) { r.visible = this.claw.visible = false; return; }
     if (this.free) this.ra -= dt * 5;
     r.visible = this.claw.visible = this.ra > 0; const go = this.free ? 1 : clamp(this.rt / .1, 0, 1), A = this.anchor, H = this.hand, pa = r.geometry.attributes.position, [a, b, c, d] = this.tmp;
     a.copy(A).sub(H); const len = a.length(); a.multiplyScalar(1 / len); b.copy(cam).sub(H).cross(a).normalize(); c.crossVectors(a, b);
     const back = this.free ? 1 - this.ra : 0, amp = this.free ? .5 * back : 1.3 * Math.exp(-this.rt * 9);
+    // 줄과 갈고리 사이에 건물이 있으면 모서리에 걸쳐 꺾인다
+    let K = null, L1 = 0, LT = len; if (!this.free && P && P.st === 'swing' && go >= 1 && len > 3) { const q = ray(H.x, H.y, H.z, a.x, a.y, a.z, len - .8), o = q && q.box; if (o && !o.land && o.x0 !== undefined) { const M = .12, C = [[q.x, o.y1 + M, q.z]]; for (const x of [o.x0 - M, o.x1 + M]) for (const z of [o.z0 - M, o.z1 + M]) { const u = clamp(((x - H.x) * a.x + (z - H.z) * a.z) / ((a.x * a.x + a.z * a.z) * len || 1), .05, .95); C.push([x, H.y + a.y * len * u, z]); } let bd = 1e9; for (const k of C) { const l = Math.hypot(k[0] - H.x, k[1] - H.y, k[2] - H.z) + Math.hypot(k[0] - A.x, k[1] - A.y, k[2] - A.z); if (l < bd && l < len * 1.35) { bd = l; K = k; } } } }
+    if (K) { const k = this.kn ||= new THREE.Vector3(...K); if (!this.kb) k.copy(H).addScaledVector(a, len * .5); this.kb = 1; k.lerp(e0.set(...K), 1 - Math.exp(-dt * 26)); L1 = k.distanceTo(H); LT = L1 + k.distanceTo(A); } else if (this.kb) this.kb = 0;
     for (let i = 0; i < this.RN; i++) {
       const u = i / (this.RN - 1), s = this.free ? back + (1 - back) * u : u * go, w = Math.sin(u * Math.PI), wv = amp * w * Math.sin(u * 26 - t * 55), wc = amp * w * Math.cos(u * 21 - t * 48);
-      d.copy(H).addScaledVector(a, len * s).addScaledVector(b, wv).addScaledVector(c, wc); if (this.free) d.y -= back * back * 5 * w;
+      if (K) { const r = LT * s; if (r < L1) d.lerpVectors(H, this.kn, r / (L1 || 1)); else d.lerpVectors(this.kn, A, (r - L1) / (LT - L1 || 1)); } else d.copy(H).addScaledVector(a, len * s); d.addScaledVector(b, wv).addScaledVector(c, wc); if (this.free) d.y -= back * back * 5 * w;
       const wd = .016 + d.distanceTo(cam) * .00095; pa.setXYZ(i * 2, d.x + b.x * wd, d.y + b.y * wd, d.z + b.z * wd); pa.setXYZ(i * 2 + 1, d.x - b.x * wd, d.y - b.y * wd, d.z - b.z * wd);
     }
     pa.needsUpdate = true; this.claw.position.copy(d); this.claw.lookAt(d.clone().add(a)); this.claw.scale.setScalar(1.6);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ray } from './city.js';
 import { VEH, vehGeo } from './car.js';
-import { MV } from './moves.js';
+import { MV } from './moves.js'; import { dent } from './dent.js';
 const hyp = Math.hypot, rnd = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const NAME = { sign: '간판 당기기', car: '차 던지기', stall: '포장마차 던지기' };
 export class Rope {
@@ -36,7 +36,7 @@ export class Rope {
   }
   land(b) {
     const { x, z } = b.T, y = b.T.y, C = this.C; this.scene.remove(b.r); b.st = 2; b.t = 0; const c0 = C.combo; C.slam({ x, y, z }, b.R, b.dm); C.combo = Math.max(c0, C.combo); this.snd.play('slam'); this.quake(1); this.wreck.ground(x, y + .1, z, b.R * 1.5); this.fx.dust(x, y, z, 30, 3.4); this.wreck.spark(x, y + .5, z, 50); const n = this.folk.A.filter(a => a.on && !a.pin && !a.dead && hyp(a.x - x, a.z - z) < 22); for (const a of n) { a.run = 4; a.ra = Math.atan2(a.x - x, a.z - z); }
-    if (b.k === 'car') { this.snd.play('boom'); this.snd.play('glass'); this.fx.boom(x, y + .4, z); this.wreck.ground(x, y + .1, z, 6, 3); this.phys.impulse(x, y, z, 7, 13, .6); b.g.mt.color.multiplyScalar(.16); b.g.position.set(x, y + .62, z); b.g.rotation.set((rnd() - .5) * .3 + (rnd() < .4 ? Math.PI : 0), rnd() * 6, (rnd() - .5) * .25); if (this.phys.ok) for (let i = 0; i < 6; i++) this.phys.add('scrap', x, y + 1, z, { x: (rnd() - .5) * 14, y: 5 + rnd() * 7, z: (rnd() - .5) * 14 }, { x: rnd() * 15, y: rnd() * 15, z: 0 }); }
+    if (b.k === 'car') { this.snd.play('boom'); this.snd.play('glass'); this.fx.boom(x, y + .4, z); this.wreck.ground(x, y + .1, z, 6, 3); this.phys.impulse(x, y, z, 7, 13, .6); b.g.mt.color.multiplyScalar(.16); { const o = b.g.children[0]; dent(o, 0, .8, 2.1, 0, -1, .55, 1.1); dent(o, .9, .8, -.3, -1, 0, .28, 1); dent(o, -.3, .8, -2.1, 0, 1, .34, 1); o.userData.dn = 1; } b.g.position.set(x, y + .62, z); b.g.rotation.set((rnd() - .5) * .3 + (rnd() < .4 ? Math.PI : 0), rnd() * 6, (rnd() - .5) * .25); if (this.phys.ok) for (let i = 0; i < 6; i++) this.phys.add('scrap', x, y + 1, z, { x: (rnd() - .5) * 14, y: 5 + rnd() * 7, z: (rnd() - .5) * 14 }, { x: rnd() * 15, y: rnd() * 15, z: 0 }); }
     else { b.g.visible = false; if (this.phys.ok) for (let i = 0; i < 12; i++) this.phys.add(i < 8 ? 'plank' : i < 10 ? 'pipe' : 'awnp', x + rnd() - .5, y + .8 + rnd(), z + rnd() - .5, { x: (rnd() - .5) * 13, y: 3 + rnd() * 7, z: (rnd() - .5) * 13 }, { x: rnd() * 12, y: rnd() * 12, z: rnd() * 12 }, rnd() * 6); }
   }
   update(dt, t, I, play) {
