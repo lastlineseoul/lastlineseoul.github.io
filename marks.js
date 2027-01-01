@@ -22,7 +22,7 @@ export function hillMat(SKY) {
       vec3 moon=normalize(vec3(-.46,.55,.79));float tex=.65+.7*vn(vW.xz*.45+3.)*(1.-rock*.5);vec3 L=vec3(.075,.092,.135)*(.55+.45*N.y)+vec3(.24,.29,.40)*pow(max(dot(N,moon),0.),1.2)+vec3(.30,.17,.08)*exp(-vW.y*.06)*pwr(vW.xz);
       float nr=smoothstep(26.,5.,l);if(nr>0.){vec2 gq=mod(vW.xz,vec2(9.1,7.7));float bl=vn(vec2(gq.x*31.+vn(gq*3.)*3.,gq.y*17.)),b2=vn(gq*57.);vec3 gr=al*(.42+1.25*bl)*(.75+.5*b2);gr=mix(gr,vec3(.17,.14,.075)*(.5+bl),.45*smoothstep(.62,.80,vn(vW.xz*1.3+5.)));vec2 lp=vW.xz*12.+vn(vW.xz*2.7)*3.;float li=h21(floor(lp)),lf=step(.93,li)*smoothstep(.44,.26,length((fract(lp)-.5)*vec2(1.,1.3+fract(li*31.))));gr=mix(gr,vec3(.17,.090,.040)*(.6+.8*fract(li*17.)),lf);al=mix(al,gr,nr*(1.-rock));al*=mix(1.,.70+.6*vn(vW.xz*11.+vW.y*9.),nr*rock);}
       vec2 q=vW.xz-vec2(${NAM.x}.,${NAM.z}.);float r=length(q);if(r<19.&&vW.y>98.){vec2 t=abs(fract(q/1.3)-.5);al=vec3(.24,.22,.20)*(1.-.35*smoothstep(.44,.49,max(t.x,t.y)));L+=vec3(1.,.62,.32)*.26*pwr(vW.xz);tex=1.;}
-      vec3 c=al*L*2.*tex;vec3 V=normalize(vW-cameraPosition);c+=haze(vec3(V.x,.1,V.z))*.35*pow(1.-max(dot(N,-V),0.),3.)*(1.-near);vec3 w2=cameraPosition+(vW-cameraPosition)*mix(1.,.42,smoothstep(150.,500.,l));gl_FragColor=vec4(fog(c,w2,cameraPosition),1.);}` });
+      al*=mix(1.,1.45,near*(1.-rock*.4));vec3 c=al*L*2.*tex;vec3 V=normalize(vW-cameraPosition);c+=haze(vec3(V.x,.1,V.z))*.35*pow(1.-max(dot(N,-V),0.),3.)*(1.-near);vec3 w2=cameraPosition+(vW-cameraPosition)*mix(1.,.42,smoothstep(150.,500.,l));gl_FragColor=vec4(fog(c,w2,cameraPosition),1.);}` });
 }
 const G1 = [3.0, 2.2, 1.1];
 function namsan() { const y = 103.6, S = '#c9c7c0', D = '#8f9297', p = [];
