@@ -108,4 +108,5 @@ $('any').onclick=()=>{$('phone').remove();go()};
 $('pcs').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'LAST LINE: SEOUL',url:U});else{await navigator.clipboard.writeText(U);$('pcm').textContent='주소를 복사했어. 나한테 카톡으로 보내 두고 PC에서 열어줘.'}}catch(e){if(e.name!=='AbortError')$('pcm').textContent='PC에서 이 주소를 열어줘: lastlineseoul.github.io'}};
 }else go();
 </script>
+<script async src="https://oryangarcade.github.io/kit/visit.js" data-game="lastline"></script>
 </body></html>
