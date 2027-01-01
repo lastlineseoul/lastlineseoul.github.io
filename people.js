@@ -1,6 +1,6 @@
 // 시민: 걷고, 앉고, 떠들고, 주인공에게 반응한다. 움직임은 셰이더에서 관절을 돌린다.
 import * as THREE from 'three';
-import { P as G, block, rng, road } from './city.js';
+import { P as G, block, rng, road, PROP, THIN } from './city.js'; import { walk, crossing } from './traffic.js';
 import { SKY, PW } from './world.js';
 import { CROWD, JOINT, FACES, CEYE, CHAIR } from './crowd.js';
 const pic = u => { const t = new THREE.Texture(), i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -149,9 +149,9 @@ export class People {
     const bx = Math.floor(px / G), bz = Math.floor(pz / G), min = first ? 0 : 38;
     for (let k = 0; k < 5; k++) {
       const x = bx + (rnd() * 3 | 0) - 1, z = bz + (rnd() * 3 | 0) - 1, B = block(x, z);
-      if (B.spots.length && rnd() < .62) { const i = rnd() * B.spots.length | 0, s = B.spots[i], key = x + ',' + z + ',' + i, d = hyp(s.x - px, s.z - pz); if (d > this.R || d < min || this.used(key) || this.inE(s)) continue; Object.assign(a, { on: true, x: s.x, y: s.y || 0, z: s.z, ry: s.ry, hr: s.ry, base: s.pose, pose: s.pose, v: 0, w: 0, key, stay: s.keep }); return; }
+      if (B.spots.length && rnd() < .62) { const i = rnd() * B.spots.length | 0, s = B.spots[i], key = x + ',' + z + ',' + i, d = hyp(s.x - px, s.z - pz); if (d > this.R || d < min || this.used(key) || this.inE(s)) continue; if (s.pose !== 3 && B.boxes.some(g => (g.sub || [g]).some(o => o.y0 < (s.y || 0) + 1.3 && o.y1 > (s.y || 0) + .5 && s.x > o.x0 && s.x < o.x1 && s.z > o.z0 && s.z < o.z1))) continue; Object.assign(a, { on: true, x: s.x, y: s.y || 0, z: s.z, ry: s.ry, hr: s.ry, base: s.pose, pose: s.pose, v: 0, w: 0, key, stay: s.keep }); return; }
       const ax = rnd() < .5, L = (ax ? bz : bx) + (rnd() * 2 | 0), sd = (rnd() < .5 ? -1 : 1) * (9.5 + rnd() * 1.5), al = (ax ? px : pz) + (rnd() - .5) * this.R * 1.7, X = ax ? al : L * G + sd, Z = ax ? L * G + sd : al, d = hyp(X - px, Z - pz); if (d > this.R || d < min || !road(ax ? 1 : 0, L, Math.floor(al / G))) continue;
-      const dir = rnd() < .5 ? 1 : -1; Object.assign(a, { on: true, x: X, y: 0, z: Z, ax, dir, ry: ax ? dir * Math.PI / 2 : dir > 0 ? 0 : Math.PI, base: rnd() < .22 ? 1 : 0, v: 1.05 + rnd() * .7, key: '', stay: 0 }); a.hr = a.ry; a.pose = a.base; return;
+      const dir = rnd() < .5 ? 1 : -1; Object.assign(a, { on: true, x: X, y: 0, z: Z, ax, dir, ry: ax ? dir * Math.PI / 2 : dir > 0 ? 0 : Math.PI, base: rnd() < .22 ? 1 : 0, v: 1.05 + rnd() * .7, key: '', stay: 0, tl1: Math.abs(sd), nt: 0, stk: 0 }); { const N = this.near(a, 1); if (N.some(b => X > b[0] && X < b[1] && Z > b[2] && Z < b[3]) || Math.abs(al - Math.round(al / G) * G) < 9) { a.on = false; continue; } } a.hr = a.ry; a.pose = a.base; return;
     }
   }
   bubble(a, k) { // 지금 분위기에 맞는 말로 바꿔서 한다
@@ -175,11 +175,12 @@ export class People {
         if (rnd() < dt * .012 && d < 20 && Math.abs(dy) < 8) this.bubble(a, a.stay ? 'stall' : a.base === 3 ? 'sit' : 'idle');
         let want = a.hr, w = a.pin && a.sw ? 1 : 0; a.pose = a.base; if (a.pin && this.solo) { a.look = a.wave = 0; }
         if (a.run > 0 && !a.stay && (a.cow > 0 || a.shk > 0)) { const H = this.hurtAt || p; if (a.shk > 0) { a.shk -= dt; a.pose = 7; } else { a.cow -= dt; a.pose = 6; } want = Math.atan2(H.x - a.x, H.z - a.z); }
-        else if (a.run > 0 && !a.stay) { want = a.ra; w = 1.7; a.pose = 4; const sp = 4.6; let nx = a.x + Math.sin(a.ry) * sp * dt, nz = a.z + Math.cos(a.ry) * sp * dt; if (this.free(nx, nz, a.y)) { a.x = nx; a.z = nz; } else a.ra += 1.6 * dt * 6; if (a.run < dt * 2) { a.key = ''; a.on = d < 60; if (!a.v) { a.v = 0; a.hr = a.ry; a.base = 5; } else a.hr = a.ax ? a.dir * Math.PI / 2 : a.dir > 0 ? 0 : Math.PI; } }
+        else if (a.run > 0 && !a.stay) { want = a.ra; w = 1.7; a.pose = 4; const sp = 4.6; let nx = a.x + Math.sin(a.ry) * sp * dt, nz = a.z + Math.cos(a.ry) * sp * dt; if ((a.nn = (a.nn || 0) - dt) < 0) { a.nn = .22; a.NB = this.near(a, 2.2); } const hb = (X, Z) => a.NB.some(b => X > b[0] && X < b[1] && Z > b[2] && Z < b[3]); if (this.free(nx, nz, a.y) && (!hb(nx, nz) || hb(a.x, a.z))) { a.x = nx; a.z = nz; } else a.ra += (a.sd ||= rnd() < .5 ? -1 : 1) * 1.6 * dt * 6; if (a.run < dt * 2) { a.key = ''; a.on = d < 60; if (!a.v) { a.v = 0; a.hr = a.ry; a.base = 5; } else a.hr = a.ax ? a.dir * Math.PI / 2 : a.dir > 0 ? 0 : Math.PI; } }
         else if (a.look > 0) { if (a.base !== 3) want = Math.atan2(dx, dz); a.pose = scared && a.base !== 3 ? 7 : a.wave > 0 ? 2 : a.base === 3 ? 3 : a.base === 1 ? 1 : 5; }
-        else if (a.v) { w = 1; const s = a.v * dt; if (a.ax) a.x += a.dir * s; else a.z += a.dir * s; const L = a.ax ? a.z - Math.round(a.z / G) * G : a.x - Math.round(a.x / G) * G; if (Math.abs(L) < 9.3 || Math.abs(L) > 11.3) { const g = Math.sign(L || 1) * 10.2; const q = Math.max(-dt * 2, Math.min(dt * 2, g - L)); if (a.ax) a.z += q; else a.x += q; } }
+        else if (a.v) { const sp = this.stroll(a, dt, t); w = sp > .3 ? 1 : 0; want += Math.atan2(a.lx || 0, Math.max(.5, a.v)) * (a.ax ? -a.dir : a.dir) * (sp ? 1 : 0); }
         if (a.wave > 0 && a.pose !== 4) a.pose = 2; let e = want - a.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); a.ry += e * Math.min(1, dt * 6); a.w += (w - a.w) * Math.min(1, dt * 7); a.ph += dt * (a.w > .2 ? 4.6 * (a.run > 0 ? 2.5 : a.v || 1.2) : 2.2);
       }
+      if (ground && a.on && !a.dead && !a.pin && !a.ev && d < .62 && Math.abs(dy) < 1.2 && Pl.st === 'ground') { const q = (.62 - d) / (d || 1), nx = a.x - dx * q, nz = a.z - dz * q; if (this.free(nx, nz, a.y)) { a.x = nx; a.z = nz; if (a.tl1) a.tl1 = Math.abs((a.ax ? nz - Math.round(nz / G) * G : nx - Math.round(nx / G) * G)); } } // 사람 몸을 뚫고 지나가지 않는다
       if (!a.on) continue; const ex = a.x - cx, ey = a.y + 1 - cy, ez = a.z - cz, ed = hyp(ex, ey, ez); if (ed > 4 && ex * fx + ey * fy + ez * fz < ed * .32) continue; // 화면 밖은 안 그린다
       const s = this.sets[a.set + (ed > 48 ? 18 : ed > 24 ? 12 : ed > 6 ? 6 : 0)]; if (s.n > s.who.length - 2) continue; const k = s.n++; this.m.compose(this.a1.set(a.x, a.y, a.z), this.q.setFromAxisAngle(this.up, a.ry), this.a2.setScalar(a.h)); let kx = 0, ky = 0; if (a.dead && a.cut) { // 위아래로 갈라져 따로 쓰러진다
         const t = a.dead, u = Math.min(1, Math.max(0, t - .10) / .55), f = u * u, k2 = s.n++, up = Math.min(1.45, t * t * 5.5) * Math.sign(a.tw), Y = Math.max(.17, 1.30 + .9 * t - 5.2 * t * t), g = Math.min(t, .62); kx = 1; ky = a.tw;
@@ -188,6 +189,22 @@ export class People {
       } else if (a.dead) this.m.compose(this.a1.set(a.x, a.y + .13 * Math.min(1, a.tl), a.z), this.q.multiply(this.q2.setFromAxisAngle(this.rt, -a.tl)), this.a2.setScalar(a.h)); if (!kx) { const sp = this.bub.some(b => b.a === a && b.t > .5) || a.say1 > t, ch = a.pose === 5 && a.look <= 0 && Math.sin(t * .55 + a.seed * 40) > .1; a.tk = (a.tk || 0) + ((sp && !a.dead ? 1 : ch && !a.dead ? .8 : 0) - (a.tk || 0)) * Math.min(1, dt * 9); ky = Math.min(.98, a.tk) + (a.em1 > t ? a.em : a.pose === 4 || this.evil && a.look > 0 ? 4 : a.look > 0 || a.wave > 0 ? 1 : a.base === 5 && a.seed > .45 ? 1 : 0); if (a.p0 === undefined || a.p0 === 3 || a.pose === 3) { a.p0 = a.pose; a.pb = 1; } else if (a.p0 !== a.pose) { a.pb -= dt * 6; if (a.pb <= 0 || a.p0 === 0) { a.p0 = a.pose; a.pb = 0; } } else a.pb = Math.min(1, a.pb + dt * 4.5); } s.ak.setXY(k, kx, ky); s.o.setMatrixAt(k, this.m); s.an.setXYZW(k, a.ph, a.w, a.dead ? a.pose + .39 : (a.p0 || 0) + a.pb * .39, a.seed); if (s.who[k] !== a.cols) { s.who[k] = a.cols; s.dirty = true; for (let c = 0; c < 5; c++) s.col[c].array.set(a.cols[c], k * 3); } this.m.makeTranslation(a.x, a.y + .03, a.z); this.sh.setMatrixAt(sn++, this.m);
     }
     for (const s of this.sets) { s.o.count = s.n; s.o.visible = s.n > 0; if (s.n) { s.o.instanceMatrix.needsUpdate = s.an.needsUpdate = s.ak.needsUpdate = true; if (s.dirty) for (const c of s.col) c.needsUpdate = true; } } this.sh.count = sn; this.sh.instanceMatrix.needsUpdate = true; this.bub = this.bub.filter(b => (b.t -= dt) > 0 && b.a.on);
+  }
+  // 둘레에 걸릴 만한 것들: 길가 물건, 가로등, 세워 둔 차, 다른 사람
+  near(a, r) {
+    const L = [], x = a.x, z = a.z, box = (x0, x1, z0, z1, m) => { if (x0 < x + r && x1 > x - r && z0 < z + r && z1 > z - r) L.push([x0 - m, x1 + m, z0 - m, z1 + m]); };
+    for (const g of PROP) if (g.x0 < x + r && g.x1 > x - r && g.z0 < z + r && g.z1 > z - r) for (const o of g.sub) if (o.y0 < 1.6 && o.y1 > .25) box(o.x0, o.x1, o.z0, o.z1, .27);
+    for (const o of THIN) if ((o[4] || 0) < 1) box(o[0] - o[2], o[0] + o[2], o[1] - o[2], o[1] + o[2], .26); const w = this.world; if (w) { for (const m of w.pk) box(m.x - m.a, m.x + m.a, m.z - m.b, m.z + m.b, .28); for (const m of w.mov) if (m.t !== 'park') box(m.x - m.a, m.x + m.a, m.z - m.b, m.z + m.b, .4); for (const b of w.wk || []) box(b.box.x0, b.box.x1, b.box.z0, b.box.z1, .3); }
+    for (const b of this.A) if (b !== a && b.on && !b.dead && Math.abs(b.x - x) < r && Math.abs(b.z - z) < r && Math.abs(b.y - a.y) < 1) box(b.x, b.x, b.z, b.z, .46); return L;
+  }
+  // 걷기: 신호를 기다렸다 건너고, 앞에 뭐가 있으면 옆으로 비켜 간다
+  stroll(a, dt, t) {
+    const ax = a.ax, al = ax ? a.x : a.z, la = ax ? a.z : a.x, S = Math.round(la / G), L = la - S * G, k = Math.round(al / G), e = (al - k * G) * a.dir, on = Math.abs(al - k * G) < 8.2; let sp = a.v * (on ? 1.4 : 1);
+    if (e > -9.7 - a.seed * 2 && e < -8.3 && road(ax ? 0 : 1, k, Math.floor(la / G))) { const i = ax ? k : S, j = ax ? S : k; if (crossing(i, j) && !walk(ax ? 1 : 0, i, j, t)) sp = 0; }
+    if ((a.nt = (a.nt || 0) - dt) < 0) { a.nt = .16 + rnd() * .1; a.slow = 0; const N = this.near(a, 3.2), ok = (q, d) => { const X = ax ? a.x + a.dir * d : S * G + q, Z = ax ? S * G + q : a.z + a.dir * d; for (const b of N) if (X > b[0] && X < b[1] && Z > b[2] && Z < b[3]) return false; return true; }, clr = q => ok(q, .35) && ok(q, .8) && ok(q, 1.3) && ok(q, 1.8), sg = Math.sign(L) || 1, A = Math.abs(L), in_ = q => q >= 8.75 && q <= 11.5; a.tl1 ??= A;
+      if (sp && !clr(sg * a.tl1)) { let f = 0; for (const o of [.3, -.3, .6, -.6, .9, -.9, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.4, -2.4]) { const q = A + o; if (in_(q) && clr(sg * q)) { a.tl1 = q; f = 1; break; } } if (!ok(L, .5)) a.slow = 1; if (f) a.stk = 0; else if ((a.stk = (a.stk || 0) + 1) > 9) { a.stk = 0; if (!on) { a.dir *= -1; a.hr = ax ? a.dir * Math.PI / 2 : a.dir > 0 ? 0 : Math.PI; } } } }
+    if (a.slow) sp *= .12; const s = sp * dt, tl = Math.min(11.4, Math.max(8.9, a.tl1 ?? 10.2)) * (Math.sign(L) || 1), q = Math.max(-dt * 1.25, Math.min(dt * 1.25, tl - L)) * (sp ? 1 : 0); if (ax) { a.x += a.dir * s; a.z += q; } else { a.z += a.dir * s; a.x += q; }
+    a.lx = q / (dt || 1); return sp;
   }
   free(x, z, y) { for (const g of block(Math.floor(x / G), Math.floor(z / G)).boxes) for (const o of g.hull ? (x > g.x0 - .4 && x < g.x1 + .4 && z > g.z0 - .4 && z < g.z1 + .4 ? g.sub : []) : [g]) if (o.y0 < y + 1.5 && o.y1 > y + .3 && x > o.x0 - .4 && x < o.x1 + .4 && z > o.z0 - .4 && z < o.z1 + .4) return false; return y < 1 || false; }
 }

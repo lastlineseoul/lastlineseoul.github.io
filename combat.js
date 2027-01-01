@@ -1,5 +1,5 @@
 // 싸움: 적 행동, 맞고 때리기, 콤보와 집중. 화면과 무관하다.
-import { boxesIn, ray } from './city.js';
+import { boxesIn, ray, THIN } from './city.js';
 import { MV, AIR } from './moves.js';
 import { DUO, duoAt } from './duo.js';
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random;
@@ -205,10 +205,16 @@ export class Combat {
     else if (e.st === 'leap') { vx = e.lx; vz = e.lz; if (e.t > .2 && e.ground && e.land) { e.land = 0; this.set(e, 'move'); e.cd = 1.2; this.emit('heroland', e); } else if (e.t > .2 && e.ground) { this.set(e, 'tired'); this.rings.push({ x: e.p.x, y: e.p.y, z: e.p.z, r: 1 }); this.emit('slam', e); } }
     if (!e.dead) { const a = e.st === 'hit' || e.st === 'broken' || e.st === 'leap' || e.st === 'evade' || e.st === 'floor' ? 1 : 1 - Math.exp(-dt * 9); if (e.st !== 'hit' && e.st !== 'broken' && e.st !== 'evade' && e.st !== 'floor') { e.v.x += (vx - e.v.x) * a; e.v.z += (vz - e.v.z) * a; } }
     e.v.y -= 30 * dt; e.p.x += e.v.x * dt; e.p.y += e.v.y * dt; e.p.z += e.v.z * dt; const A = e.arena, r = k.r;
+    if (e.p.y < 2.2) this.street(e.p, r);
     for (const o of boxesIn(e.p.x - r, e.p.z - r, e.p.x + r, e.p.z + r)) if (e.p.y < o.y1 - .25 && e.p.y + 1.8 > o.y0) { const a = e.p.x + r - o.x0, b = o.x1 - e.p.x + r, c = e.p.z + r - o.z0, f = o.z1 - e.p.z + r, m = Math.min(a, b, c, f); if (m > 0) { if (m === a) e.p.x -= m; else if (m === b) e.p.x += m; else if (m === c) e.p.z -= m; else e.p.z += m; } }
     e.p.x = clamp(e.p.x, A.x0 + r, A.x1 - r); e.p.z = clamp(e.p.z, A.z0 + r, A.z1 - r); e.ground = e.p.y <= A.y; if (e.ground) { e.p.y = A.y; e.v.y = Math.max(0, e.v.y); } e.ph += hyp(e.v.x, e.v.z) * dt; return took;
   }
 
+  // 세워 둔 차와 가로등, 나무를 뚫고 지나가지 않게 밀어낸다
+  street(p, r) {
+    for (const m of this.P.movers || []) { if (p.y > m.y1 - .3 || p.y + 1.7 < m.y0) continue; const dx = p.x - m.x, dz = p.z - m.z, ox = m.a + r - Math.abs(dx), oz = m.b + r - Math.abs(dz); if (ox <= 0 || oz <= 0) continue; if (ox < oz) p.x += (Math.sign(dx) || 1) * ox; else p.z += (Math.sign(dz) || 1) * oz; }
+    for (const o of THIN) { const dx = p.x - o[0], dz = p.z - o[1], q = o[2] + r * .7; if (dx > q || dx < -q || dz > q || dz < -q || p.y > o[3] || p.y < (o[4] || 0) - 1) continue; const l = hyp(dx, dz) || .01; if (l < q) { p.x = o[0] + dx / l * q; p.z = o[1] + dz / l * q; } }
+  }
   drone(e, dt) {
     const p = this.P.p, H = e.home; if (e.dead) { e.v.y -= 26 * dt; e.p.x += e.v.x * dt; e.p.y += e.v.y * dt; e.p.z += e.v.z * dt; return; }
     const a = e.seed + e.t * 0 + (e.w = (e.w || 0) + dt * .55), R = H.r || 13, tx = H.x + Math.cos(a) * R, ty = H.y + Math.sin(a * 1.7) * 4, tz = H.z + Math.sin(a) * R, q = 1 - Math.exp(-dt * 1.6);

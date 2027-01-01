@@ -188,6 +188,7 @@ export function ray(ox, oy, oz, dx, dy, dz, max) { const H = hillRay(ox, oy, oz,
 function rayB(ox, oy, oz, dx, dy, dz, max) {
   const ex = ox + dx * max, ez = oz + dz * max;
   const L = boxesIn(Math.min(ox, ex), Math.min(oz, ez), Math.max(ox, ex), Math.max(oz, ez));
+  if (CAMR.on && CAMR.cars) for (const m of CAMR.cars) if (m.t === 'park' && m.x + m.a > Math.min(ox, ex) && m.x - m.a < Math.max(ox, ex) && m.z + m.b > Math.min(oz, ez) && m.z - m.b < Math.max(oz, ez)) L.push({ x0: m.x - m.a - .1, x1: m.x + m.a + .1, y0: 0, y1: m.y1 + .1, z0: m.z - m.b - .1, z1: m.z + m.b + .1 }); // 카메라가 세워 둔 차 속에 들어가지 않게
   let best = max, B = null, ax = 0;
   const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
   for (const o of L) {
