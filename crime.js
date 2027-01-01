@@ -1,5 +1,5 @@
 // 신고와 수배: 사람들 앞에서 사고를 치면 별이 뜬다. 순찰차가 쫓아오고, 눈에 안 띄면 풀린다
-import * as THREE from 'three';
+import { bash } from './dent.js'; import * as THREE from 'three';
 import { P as G, road, ray, RAIL } from './city.js';
 import { VEH, vehGeo } from './car.js';
 import { GUARD } from './champ.js';
@@ -28,8 +28,8 @@ export class Heat {
   drive(c, dt) {
     const p = this.P.p, D = this.drv, dc = D.on ? D.c : null, pd = hyp(c.x - p.x, c.z - p.z); c.inv -= dt; c.t += dt; if (c.st === 1) { c.v *= Math.exp(-dt * 5); if (c.out && (dc || pd > 48) && !this.C.E.some(e => e.cop === c && !e.dead && !e.gone)) { c.st = 0; c.out = 0; c.t = 0; this.next(c); } return; }
     let tx = c.tx, tz = c.tz; const same = c.ax ? Math.abs(p.z - c.L * G) < 11 && (p.x - c.x) * c.dr > 0 : Math.abs(p.x - c.L * G) < 11 && (p.z - c.z) * c.dr > 0, chase = dc && pd < 34 && same; if (chase) { tx = p.x; tz = p.z; } else if (hyp(tx - c.x, tz - c.z) < (c.turn ? 7 : 5)) { c.ax = c.n.ax; c.dr = c.n.dr; c.L = c.n.L; this.next(c); tx = c.tx; tz = c.tz; }
-    const q = ang(Math.atan2(tx - c.x, tz - c.z) - c.yaw), top = (dc ? 27 + this.lv * 2.2 : 21 + this.lv) * (c.turn && hyp(tx - c.x, tz - c.z) < 24 ? .55 : 1) * (pd < 16 && !dc ? .35 : 1); c.v += (top - c.v) * (1 - Math.exp(-dt * (c.v > top ? 3 : 1.2))); c.yaw += clamp(q, -dt * 3.2, dt * 3.2) * Math.min(1, c.v / 6); c.x += Math.sin(c.yaw) * c.v * dt; c.z += Math.cos(c.yaw) * c.v * dt; c.lean = q;
-    if (dc && pd < dc.d[1] + c.d[1] - .3 && c.inv < 0) { const nx = (dc.x - c.x) / (pd || 1), nz = (dc.z - c.z) / (pd || 1), rv = (Math.sin(c.yaw) * c.v - dc.vx) * nx + (Math.cos(c.yaw) * c.v - dc.vz) * nz; c.inv = 1; const f = clamp(4 + Math.abs(rv) * .5, 4, 16); dc.vx += nx * f; dc.vz += nz * f; c.v *= .5; D.crash(clamp(Math.abs(rv), 5, 15), (dc.x + c.x) / 2, (dc.z + c.z) / 2); c.hp -= 8 + hyp(dc.vx, dc.vz) * .8; this.report('wreck'); if (c.hp <= 0) { c.st = 2; c.t = 0; c.m.color.multiplyScalar(.2); this.fx.boom(c.x, 1, c.z); this.snd.play('boom'); this.quake(.8); } }
+    const q = ang(Math.atan2(tx - c.x, tz - c.z) - c.yaw), top = (dc ? 27 + this.lv * 2.2 : 21 + this.lv) * (c.turn && hyp(tx - c.x, tz - c.z) < 24 ? .55 : 1) * (pd < 16 && !dc ? .35 : 1); c.v += (top - c.v) * (1 - Math.exp(-dt * (c.v > top ? 3 : 1.2))); c.yaw += clamp(q, -dt * 3.2, dt * 3.2) * Math.min(1, c.v / 6); c.x += Math.sin(c.yaw) * c.v * dt; c.z += Math.cos(c.yaw) * c.v * dt; c.lean = q; for (const b of D.bd.L) { c.vx = Math.sin(c.yaw) * c.v; c.vz = Math.cos(c.yaw) * c.v; const h = D.bd.hit(c, b); if (!h) continue; const rv = D.bd.knock(c, b, h, .75); b.x += h[0] * h[2] * .6; b.z += h[1] * h[2] * .6; c.x -= h[0] * h[2] * .4; c.z -= h[1] * h[2] * .4; if (rv > 6) { D.bd.dmg(b, h[3], h[4], rv); bash(c, h[3], h[4], rv, [c.b]); this.snd.play('clank', Math.min(1, rv / 20)); c.v *= .7; } }
+    if (dc && pd < dc.d[1] + c.d[1] - .3 && c.inv < 0) { const nx = (dc.x - c.x) / (pd || 1), nz = (dc.z - c.z) / (pd || 1), rv = (Math.sin(c.yaw) * c.v - dc.vx) * nx + (Math.cos(c.yaw) * c.v - dc.vz) * nz; c.inv = 1; const f = clamp(4 + Math.abs(rv) * .5, 4, 16); dc.vx += nx * f; dc.vz += nz * f; c.v *= .5; D.crash(clamp(Math.abs(rv), 5, 15), (dc.x + c.x) / 2, (dc.z + c.z) / 2); bash(c, (dc.x + c.x) / 2, (dc.z + c.z) / 2, clamp(Math.abs(rv), 9, 24), [c.b]); c.hp -= 8 + hyp(dc.vx, dc.vz) * .8; this.report('wreck'); if (c.hp <= 0) { c.st = 2; c.t = 0; c.m.color.multiplyScalar(.2); this.fx.boom(c.x, 1, c.z); this.snd.play('boom'); this.quake(.8); } }
     if (!dc && pd < 17 && p.y < 7 || !dc && pd < 9) { c.st = 1; c.t = 0; } if (pd > 230) c.end = 1;
   }
   // 경찰이 내린다
